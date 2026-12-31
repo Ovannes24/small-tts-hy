@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.onnx
+dev/data/
+dev/infos
+dev/hy.json
+dev/Y.npy
+dev/small_hy.py
+dev/index.html
+/voice.wav

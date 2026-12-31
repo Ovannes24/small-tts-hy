@@ -1,0 +1,50 @@
+# small-tts-hy | Eastern Armenian | Python 3.9+ | Inspired by rockyfellr/small-tts
+# Trained from scratch on synthetic audio, not on the Russian or English weights.
+# Source voice & credits: https://huggingface.co/rhasspy/piper-voices/tree/main/hy/hy_AM/gor/medium
+import sys,re,wave,base64,zlib,array
+from math import tanh,sin,pi,log2
+V='aeiouE'
+P=' '+V+'IpbtdkgPTKfvszxhmnlrRjSZGcwDCWQ'
+N=len(P)
+letters=dict(zip('աբգդեզէըթժիլխծկհձղճմյնշոչպջռսվտրցւփքօֆ','abgdezeETZilxckhDGCmjnSoWpQRsvtrwvPKof'))
+digits='զրո մեկ երկու երեք չորս հինգ վեց յոթ ութ ինը'.split()
+exc={'եմ':'em','է':'e','ենք':'enK','են':'en','եք':'eK','ով':'ov','ովքեր':'ovKeR','ովքերից':'ovKeriw','ու':'u','և':'jev','ես':'jes','զրո':'zEro','զանգ':'zang','սիրում':'sirum','սիրելի':'sireli','ինը':'inE','հինգ':'hing','միայն':'miaIn','երկու':'jeRku','երեք':'jereK','չորս':'WoRs','ութ':'uT','յոթ':'joT','վեց':'vew','չէ':'We','շնորհակալություն':'SEnoRhakaluTjun','գրել':'gErel','գիրք':'giRK','գրքեր':'gErKeR','սիրտ':'siRt','մարդ':'maRT','գյումրի':'gjumri','ջերմ':'QerEm','բարձր':'baRwEr','թռչուն':'TERWun','փոքր':'PoKEr','գնալ':'gEnal','գնացի':'gEnawi','երևան':'jerevan','սարգսյան':'saRKsjan','խնդրում':'xEndrum','դպրոց':'dEprow','կարդալ':'kaRTal','լսել':'lEsel','ձեզ':'Dez','գիտեմ':'gitem','լավ':'lav','հայերեն':'haIeren','տեղ':'teG','հիմա':'hima','ուստի':'usti','մտածել':'mEtacel','հայաստան':'haIastan','բարև':'barev','հովհաննես':'hovhannes','արև':'arev','արևը':'arevE'}
+weak='ես դու նա նրանք մի որ հետ այս այն կամ ու և եվ իմ մեր քո դա ենք եք են'.split()
+
+def word(w,aux=False):
+ w=w.replace('եւ','և');a=exc.get(w,'')
+ if w=='ես' and aux:a='es'
+ if not a:
+  if w.startswith('ե'):a='j'
+  if w[0]=='ո' and not w.startswith('ու'):a='v'
+  if w[0] in 'սզշ' and w[1:2] and w[1] in 'բգթկպտք':a='E'
+  i=0
+  while i<len(w):
+   x=w[i];pair=w[i:i+2];u=letters.get(x,'')
+   if pair=='ու':u='u';i+=1
+   elif pair=='այ':u='aI';i+=1
+   elif x=='և':u='ev' if i else 'jev'
+   elif x=='ր' and (i+1==len(w) or w[i+1] not in 'աեէըիոօև'):u='R'
+   if i==len(w)-1 and x in 'նմր' and a and a[-1] not in V+'Ij':a+='E'
+   a+=u;i+=1
+  if len(a)==1 and a not in V:a+='E'
+ st=[0]*len(a);vs=[i for i,x in enumerate(a) if x in 'aeiou']
+ if vs:
+  st[vs[-1]]=0 if w in weak and not aux else 1
+  for i in vs[-3::-2]:st[i]=.45
+ return a,st
+
+def parse(text):
+ c=' ';s=[0];q=False;prev=''
+ for w in re.findall('[ա-և՞՛՜]+|[0-9]|[։՝.!?,;:…—\\n]+',text.lower())+['.']:
+  if w[0].isdigit():w=digits[int(w)]
+  if w[0] in '։՝.!?,;:…—\n':
+   if len(c)>1:yield c+' ',s+[0],'?' if q or '?' in w else ',' if w[0] in '՝,;—' else '.'
+   c=' ';s=[0];q=False;prev='';continue
+  q|='՞' in w;w=re.sub('[՞՛՜]','',w)
+  if not w:continue
+  a,b=word(w,prev.endswith(('ում','ել','ալ','ած')) or prev in ['ինչպես','լավ','ով','ուր','որտեղ','ինչու','ինչ','դու'])
+  if not a:continue
+  if len(c)>1:c+=' ';s.append(0)
+  c+=a;s+=b;prev=w
+
